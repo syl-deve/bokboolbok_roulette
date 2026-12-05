@@ -105,12 +105,14 @@ ARB files in `lib/l10n/` (`ko`, `en`, `ja`, `zh`); `app_en.arb` is the template,
 - Purchase and restore problems reach the UI through `IAPService.onProblem` and show a localized snackbar; "restore purchase" sits in the app bar's overflow menu.
 - PRO (`remove_ads_pro`) hides all ads.
 - AdMob test device ID is hardcoded; production uses real ad unit IDs.
+- `google_mobile_ads` 9.x (play-services-ads 25.x) since 1.1.2. Play Console warns when an ads SDK version is sunset; upgrade the plugin when that happens.
 
 ## Android build
 
 - Gradle Kotlin DSL; Kotlin Gradle plugin 2.3.21 with `kotlin { compilerOptions { jvmTarget = JVM_11 } }` (needed by the Firebase Android libraries).
 - `com.google.gms.google-services` plugin; `android/app/google-services.json` is committed.
 - Min SDK from Flutter (24), target SDK 36, NDK 27.0.12077973, R8 on for release.
+- `android/gradle.properties` keeps the Gradle daemon on with a 10-minute idle timeout, 6 GB heap, parallel builds and the build cache.
 - Release signing reads `android/key.properties` + `my-release-key.jks` (both git-ignored; never commit them).
 
 ## Firebase and keys
