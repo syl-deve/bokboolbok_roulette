@@ -123,6 +123,7 @@ ARB files in `lib/l10n/` (`ko`, `en`, `ja`, `zh`); `app_en.arb` is the template,
 ## Web pages and store assets
 
 - `privacy-policy.html`, `terms.html`, `app-ads.txt` and the Google site-verification HTML are served by GitHub Pages from the repo root (`https://syl-deve.github.io/bokboolbok_roulette/…`) and linked from Play Console / AdMob. Do not move or rename them.
+- `store-listing/` holds the Play listing text per language (title, short and full description) plus the Korean change history. Play Console is the source of truth; when you change text there, update these files in the same commit. Keep the searched terms (복불복 룰렛, 룰렛, 랜덤 추첨) in the Korean title.
 - `store-screenshots/` holds the Play listing images (phone/tablet × ko/en/ja/zh), made with the `.agents/skills/store-screenshots` skill.
 
 ## Gotchas
