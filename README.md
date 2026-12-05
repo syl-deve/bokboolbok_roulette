@@ -111,5 +111,4 @@ privacy-policy.html, terms.html  # GitHub Pages로 공개되는 개인정보처�
 
 ## 📦 버전
 
-**v1.1.2** (build 21) · 2026-12-05 심사 제출 (광고 SDK 25.5.0으로 업데이트)  
-v1.1.1 (build 20) 출시
+**v1.1.2** (build 21) · 2026-12-05 출시 (광고 SDK 25.5.0으로 업데이트)
