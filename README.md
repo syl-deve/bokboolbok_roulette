@@ -13,6 +13,7 @@ Flutter로 개발했고, Google Play에서 무료로 받을 수 있습니다(And
 
 ### 🎡 룰렛
 - 당첨자 수 조절 (1명 ~ 전체 인원 -1명), 여러 명이면 중복 없이 한 명씩 차례로 선정
+- 참가자별 당첨 확률(1~99%) 지정: 비워 두면 남은 확률을 똑같이 나누고, 룰렛 칸 크기가 확률대로 그려짐 (프리셋에는 저장 안 됨)
 - 효과음·진동·폭죽 효과, 당첨자 창
 
 ### 🪜 사다리타기
@@ -50,7 +51,7 @@ Flutter로 개발했고, Google Play에서 무료로 받을 수 있습니다(And
 |:---|:---|:---|
 | **Framework** | Flutter / Dart | Android 전용 |
 | **상태 관리** | Provider | `PlayerProvider` 하나로 참가자·프리셋·기록 관리 |
-| **UI / 애니메이션** | `flutter_fortune_wheel`, `confetti`, CustomPainter | 룰렛 휠, 폭죽, 사다리 그리기 |
+| **UI / 애니메이션** | CustomPainter, `confetti` | 확률대로 칸을 나누는 룰렛, 폭죽, 사다리 그리기 |
 | **소리 / 진동** | `audioplayers`, `HapticFeedback` | |
 | **저장** | `shared_preferences` | 참가자·프리셋·기록·사다리 결과 |
 | **수익화** | `google_mobile_ads`, `in_app_purchase` | 광고, 광고 제거 PRO |
@@ -83,6 +84,8 @@ lib/
 │   ├── ladder.dart              # 사다리타기 (로직 + 화면)
 │   ├── team_split.dart          # 팀 나누기 (로직 + 화면)
 │   └── mode_result_dialog.dart  # 사다리·팀 공용 결과 창
+├── weighted_wheel.dart          # 룰렛 휠 (칸 크기 = 당첨 확률)
+├── roulette_weights.dart        # 당첨 확률 계산·가중치 뽑기
 ├── design_tokens.dart           # 디자인 색상 (DESIGN.md 기준)
 ├── app_analytics.dart           # Firebase Analytics
 ├── result_share.dart            # 결과 공유
@@ -90,7 +93,7 @@ lib/
 ├── iap_service.dart             # 인앱 결제
 ├── firebase_options.dart        # Firebase 설정 (자동 생성)
 └── l10n/                        # 다국어 (ko, en, ja, zh)
-test/                            # 사다리 공정성·팀 균형·기록 저장 테스트
+test/                            # 사다리 공정성·팀 균형·기록 저장·당첨 확률 테스트
 store-screenshots/               # Play 스토어 스크린샷 (폰·태블릿 × 4개 언어)
 privacy-policy.html, terms.html  # GitHub Pages로 공개되는 개인정보처리방침·이용약관
 ```
@@ -111,4 +114,5 @@ privacy-policy.html, terms.html  # GitHub Pages로 공개되는 개인정보처�
 
 ## 📦 버전
 
-**v1.1.2** (build 21) · 2026-12-05 출시 (광고 SDK 25.5.0으로 업데이트)
+**v1.2.0** (build 22) · 2026-12-10 심사 제출 (룰렛 당첨 확률 지정)  
+v1.1.2 (build 21) · 2026-12-05 출시 (광고 SDK 25.5.0으로 업데이트)

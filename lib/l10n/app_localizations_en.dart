@@ -242,4 +242,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String confirmClearAll(int count) {
     return 'Remove all $count participants?';
   }
+
+  @override
+  String get editParticipant => 'Edit participant';
+
+  @override
+  String get participantName => 'Name';
+
+  @override
+  String get winChance => 'Win chance (roulette)';
+
+  @override
+  String chanceAutoHint(String percent) {
+    return 'Auto ($percent%)';
+  }
+
+  @override
+  String get chanceHelper =>
+      '1–99%. Leave empty to share what\'s left equally.';
+
+  @override
+  String get chanceRange => 'Enter a number from 1 to 99.';
+
+  @override
+  String chanceOverTotal(int total) {
+    return 'The chances you set add up to $total%. Bring them down to 100% or less.';
+  }
+
+  @override
+  String chanceNotTotal(int total) {
+    return 'Everyone has a chance set, so they must add up to 100%. Now $total%.';
+  }
+
+  @override
+  String get chanceNoneLeft =>
+      'Nothing is left for participants on auto. Lower the chances you set.';
+
+  @override
+  String chanceSemantics(String percent, String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'custom': 'set by hand',
+      'other': 'auto',
+    });
+    return 'Win chance $percent%, $_temp0';
+  }
 }

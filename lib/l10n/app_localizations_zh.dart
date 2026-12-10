@@ -239,4 +239,46 @@ class AppLocalizationsZh extends AppLocalizations {
   String confirmClearAll(int count) {
     return '要删除全部 $count 名参与者吗？';
   }
+
+  @override
+  String get editParticipant => '编辑参与者';
+
+  @override
+  String get participantName => '名字';
+
+  @override
+  String get winChance => '中奖概率（轮盘）';
+
+  @override
+  String chanceAutoHint(String percent) {
+    return '自动（$percent%）';
+  }
+
+  @override
+  String get chanceHelper => '1–99%。留空则平分剩余概率。';
+
+  @override
+  String get chanceRange => '请输入 1 到 99 之间的数字。';
+
+  @override
+  String chanceOverTotal(int total) {
+    return '已设定的概率合计为 $total%，请调整到 100% 以内。';
+  }
+
+  @override
+  String chanceNotTotal(int total) {
+    return '所有人都设定了概率时，合计需为 100%。目前为 $total%。';
+  }
+
+  @override
+  String get chanceNoneLeft => '自动的参与者没有剩余概率，请降低已设定的概率。';
+
+  @override
+  String chanceSemantics(String percent, String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'custom': '手动设定',
+      'other': '自动',
+    });
+    return '中奖概率 $percent%，$_temp0';
+  }
 }

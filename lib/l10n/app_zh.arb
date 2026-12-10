@@ -95,5 +95,15 @@
   "removeParticipant": "删除参与者",
   "decrease": "减少",
   "increase": "增加",
-  "confirmClearAll": "要删除全部 {count} 名参与者吗？"
+  "confirmClearAll": "要删除全部 {count} 名参与者吗？",
+  "editParticipant": "编辑参与者",
+  "participantName": "名字",
+  "winChance": "中奖概率（轮盘）",
+  "chanceAutoHint": "自动（{percent}%）",
+  "chanceHelper": "1–99%。留空则平分剩余概率。",
+  "chanceRange": "请输入 1 到 99 之间的数字。",
+  "chanceOverTotal": "已设定的概率合计为 {total}%，请调整到 100% 以内。",
+  "chanceNotTotal": "所有人都设定了概率时，合计需为 100%。目前为 {total}%。",
+  "chanceNoneLeft": "自动的参与者没有剩余概率，请降低已设定的概率。",
+  "chanceSemantics": "中奖概率 {percent}%，{kind, select, custom{手动设定} other{自动}}"
 }

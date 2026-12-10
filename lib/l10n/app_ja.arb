@@ -95,5 +95,15 @@
   "removeParticipant": "参加者を削除",
   "decrease": "減らす",
   "increase": "増やす",
-  "confirmClearAll": "参加者{count}人を全員削除しますか？"
+  "confirmClearAll": "参加者{count}人を全員削除しますか？",
+  "editParticipant": "参加者を編集",
+  "participantName": "名前",
+  "winChance": "当選確率（ルーレット）",
+  "chanceAutoHint": "自動（{percent}%）",
+  "chanceHelper": "1〜99%。空欄にすると残りの確率を均等に分けます。",
+  "chanceRange": "1〜99の数字を入力してください。",
+  "chanceOverTotal": "設定した確率の合計が{total}%です。100%以下にしてください。",
+  "chanceNotTotal": "全員の確率を設定した場合は合計を100%にしてください。現在は{total}%です。",
+  "chanceNoneLeft": "自動の参加者に残る確率がありません。設定した確率を下げてください。",
+  "chanceSemantics": "当選確率 {percent}%、{kind, select, custom{手動設定} other{自動}}"
 }

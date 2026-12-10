@@ -133,5 +133,46 @@
         "type": "int"
       }
     }
+  },
+  "editParticipant": "Edit participant",
+  "participantName": "Name",
+  "winChance": "Win chance (roulette)",
+  "chanceAutoHint": "Auto ({percent}%)",
+  "@chanceAutoHint": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "chanceHelper": "1–99%. Leave empty to share what's left equally.",
+  "chanceRange": "Enter a number from 1 to 99.",
+  "chanceOverTotal": "The chances you set add up to {total}%. Bring them down to 100% or less.",
+  "@chanceOverTotal": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "chanceNotTotal": "Everyone has a chance set, so they must add up to 100%. Now {total}%.",
+  "@chanceNotTotal": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "chanceNoneLeft": "Nothing is left for participants on auto. Lower the chances you set.",
+  "chanceSemantics": "Win chance {percent}%, {kind, select, custom{set by hand} other{auto}}",
+  "@chanceSemantics": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "kind": {
+        "type": "String"
+      }
+    }
   }
 }

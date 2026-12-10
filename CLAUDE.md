@@ -36,6 +36,8 @@ lib/
 │   ├── ladder.dart           # ladder logic (generateRungs / ladderPath / ladderMapping) + LadderPanel
 │   ├── team_split.dart       # splitIntoTeams + TeamSplitPanel + ModeStepper
 │   └── mode_result_dialog.dart  # shared result dialog for ladder and teams
+├── weighted_wheel.dart       # roulette wheel drawn with CustomPainter; slice size = win chance
+├── roulette_weights.dart     # win-chance resolution (set % + auto share) and weighted pick
 ├── design_tokens.dart        # colors from DESIGN.md + per-participant colors
 ├── app_analytics.dart        # Firebase Analytics wrapper (counts only)
 ├── result_share.dart         # share result text + Play Store link
@@ -46,7 +48,8 @@ lib/
 test/
 ├── history_test.dart         # win-history storage format
 ├── modes_test.dart           # ladder fairness/validity, team balance
-└── players_test.dart         # bulk add (commas/line breaks), rename rules
+├── players_test.dart         # bulk add (commas/line breaks), rename rules
+└── weights_test.dart         # win chances, weighted pick distribution, chance persistence
 ```
 
 ### Key classes in `lib/main.dart`
@@ -71,6 +74,7 @@ Rules that hold across modes:
 - Icon-only controls use Material `IconButton` with a `tooltip` (48dp target and a TalkBack label); don't go back to bare `GestureDetector`s.
 - Result dialogs call `ReviewPrompter.onResult(canPrompt: true)` on close and `canPrompt: false` on "again".
 - Win history is recorded for the roulette only.
+- Roulette win chances: each participant is 1–99% set by hand or "auto"; auto participants share what is left of 100% equally (`resolveWinChances`). The wheel draws slices in proportion, and each draw is `pickWeighted` over the participants not yet picked. If the set chances exceed 100%, or everyone is set and the total isn't 100%, or nothing is left for auto, the spin button is disabled and the reason shows under it. Chances are keyed by name, follow a rename, are dropped on remove, and are **not** stored in presets (loading a preset resets everyone to auto). They apply to the roulette only, never to the ladder or teams; keep the slice size equal to the real chance (no hidden odds).
 
 ### Ladder fairness
 
@@ -88,6 +92,7 @@ Provider. `PlayerProvider` is registered at the root with `ChangeNotifierProvide
 | `presets` | `List<String>` | `presetName\x00player1\x00player2…` |
 | `history` | `String` | JSON object `{name: count}`; the legacy `name:count\|…` format is still read |
 | `ladder_results` | `List<String>` | edited ladder result slots |
+| `player_weights` | `String` | JSON object `{name: percent}` of roulette win chances set by hand |
 | `isAdFree` | `bool` | PRO purchased |
 | `review_result_count`, `review_prompted_threshold` | `int` | in-app review prompt state |
 
@@ -97,7 +102,7 @@ ARB files in `lib/l10n/` (`ko`, `en`, `ja`, `zh`); `app_en.arb` is the template,
 
 ### Analytics
 
-`AppAnalytics` logs counts and actions only: `spin_start`, `result_shown`, `mode_select`, `ladder_start`, `team_split`, `share_tapped`, `share_outcome`, `preset_save`, `preset_load`, `history_clear`, `remove_ads_tap`, `restore_purchase_tap`. **Never log names or any text the user typed.** A new collected data type also needs the Play Console data safety form and `privacy-policy.html` updated.
+`AppAnalytics` logs counts and actions only: `spin_start` (with `weighted` 0/1), `result_shown`, `mode_select`, `ladder_start`, `team_split`, `share_tapped`, `share_outcome`, `preset_save`, `preset_load`, `history_clear`, `remove_ads_tap`, `restore_purchase_tap`. **Never log names or any text the user typed.** A new collected data type also needs the Play Console data safety form and `privacy-policy.html` updated.
 
 ### Ads and purchases
 

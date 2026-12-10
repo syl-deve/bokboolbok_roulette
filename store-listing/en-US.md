@@ -8,7 +8,7 @@ Random Roulette - Name Picker
 
 Roulette, ladder game and team split: pick winners, turns and teams fairly
 
-## 자세한 설명 (1234/4000)
+## 자세한 설명 (1331/4000)
 
 Can't decide? Let the wheel or the ladder choose.
 Enter names once, then spin the roulette, play the ladder game or split into teams.
@@ -23,6 +23,7 @@ Simple enough for friends, family, and coworkers.
 
 ■ Three ways to decide
 · Roulette: set how many winners, and they are drawn one by one with no repeats
+· Win chances: give each person a chance (%) as a handicap; the wheel shows it as the slice size
 · Ladder game: set the results yourself (win, blank, buys coffee...) and everyone gets a fair draw
 · Team split: divide people evenly and randomly into any number of teams
 

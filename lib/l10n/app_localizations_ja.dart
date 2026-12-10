@@ -239,4 +239,46 @@ class AppLocalizationsJa extends AppLocalizations {
   String confirmClearAll(int count) {
     return '参加者$count人を全員削除しますか？';
   }
+
+  @override
+  String get editParticipant => '参加者を編集';
+
+  @override
+  String get participantName => '名前';
+
+  @override
+  String get winChance => '当選確率（ルーレット）';
+
+  @override
+  String chanceAutoHint(String percent) {
+    return '自動（$percent%）';
+  }
+
+  @override
+  String get chanceHelper => '1〜99%。空欄にすると残りの確率を均等に分けます。';
+
+  @override
+  String get chanceRange => '1〜99の数字を入力してください。';
+
+  @override
+  String chanceOverTotal(int total) {
+    return '設定した確率の合計が$total%です。100%以下にしてください。';
+  }
+
+  @override
+  String chanceNotTotal(int total) {
+    return '全員の確率を設定した場合は合計を100%にしてください。現在は$total%です。';
+  }
+
+  @override
+  String get chanceNoneLeft => '自動の参加者に残る確率がありません。設定した確率を下げてください。';
+
+  @override
+  String chanceSemantics(String percent, String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'custom': '手動設定',
+      'other': '自動',
+    });
+    return '当選確率 $percent%、$_temp0';
+  }
 }

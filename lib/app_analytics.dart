@@ -23,10 +23,13 @@ class AppAnalytics {
     required int participants,
     required int winners,
     required bool again,
+    required bool weighted,
   }) => _log('spin_start', {
     'participants': participants,
     'winners': winners,
     'again': again ? 1 : 0,
+    // 1 when any participant has a win chance set by hand.
+    'weighted': weighted ? 1 : 0,
   });
 
   static Future<void> resultShown({

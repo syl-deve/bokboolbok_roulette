@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:confetti/confetti.dart';
-import 'package:flutter_fortune_wheel/flutter_fortune_wheel.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -22,6 +21,8 @@ import 'modes/ladder.dart';
 import 'modes/team_split.dart';
 import 'result_share.dart';
 import 'review_prompter.dart';
+import 'roulette_weights.dart';
+import 'weighted_wheel.dart';
 
 // ─── Design tokens (values live in design_tokens.dart) ───────────────────────
 const Color _kBg = kBg;
@@ -289,11 +290,17 @@ class Preset {
 
 class PlayerProvider with ChangeNotifier {
   final List<Player> _players = [];
+  // Win chance (%) set by hand, keyed by participant name. Names without an
+  // entry are "auto". Roulette only; presets never carry these.
+  final Map<String, int> _chances = {};
   Map<String, int> _history = {};
   List<Preset> _presets = [];
   bool _isAdFree = false;
 
   List<Player> get players => _players;
+  Map<String, int> get chances => Map.unmodifiable(_chances);
+  WinChances get winChances =>
+      resolveWinChances([for (final p in _players) p.name], _chances);
   Map<String, int> get history => _history;
   List<Preset> get presets => _presets;
   bool get isAdFree => _isAdFree;
@@ -337,14 +344,18 @@ class PlayerProvider with ChangeNotifier {
   bool renamePlayer(int index, String name) {
     final trimmed = name.trim();
     if (trimmed.isEmpty || _nameTaken(trimmed, except: index)) return false;
+    final old = _players[index].name;
     _players[index] = Player(trimmed);
+    final chance = _chances.remove(old);
+    if (chance != null) _chances[trimmed] = chance;
     _saveToPrefs();
     notifyListeners();
     return true;
   }
 
   void removePlayer(int index) {
-    _players.removeAt(index);
+    final removed = _players.removeAt(index);
+    _chances.remove(removed.name);
     _saveToPrefs();
     notifyListeners();
   }
@@ -355,6 +366,10 @@ class PlayerProvider with ChangeNotifier {
     _isAdFree = prefs.getBool('isAdFree') ?? false;
     _players.clear();
     _players.addAll(names.map((e) => Player(e)));
+    _chances
+      ..clear()
+      ..addAll(_decodeChances(prefs.getString('player_weights')));
+    _chances.removeWhere((name, _) => !names.contains(name));
     await loadHistory();
     await _loadPresets();
     notifyListeners();
@@ -363,6 +378,33 @@ class PlayerProvider with ChangeNotifier {
   Future<void> _saveToPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('players', _players.map((e) => e.name).toList());
+    await prefs.setString('player_weights', jsonEncode(_chances));
+  }
+
+  /// Sets the win chance of [name] in percent, or back to auto when
+  /// [percent] is null.
+  void setChance(String name, int? percent) {
+    if (percent == null) {
+      _chances.remove(name);
+    } else {
+      _chances[name] = percent.clamp(kMinWinChance, kMaxWinChance);
+    }
+    _saveToPrefs();
+    notifyListeners();
+  }
+
+  static Map<String, int> _decodeChances(String? encoded) {
+    if (encoded == null) return {};
+    try {
+      final decoded = jsonDecode(encoded) as Map<String, dynamic>;
+      return {
+        for (final e in decoded.entries)
+          if (e.value is num)
+            e.key: (e.value as num).toInt().clamp(kMinWinChance, kMaxWinChance),
+      };
+    } catch (_) {
+      return {};
+    }
   }
 
   Future<void> addHistory(String name) async {
@@ -451,6 +493,7 @@ class PlayerProvider with ChangeNotifier {
     final preset = _presets[index];
     _players.clear();
     _players.addAll(preset.players.map((e) => Player(e)));
+    _chances.clear(); // presets don't carry win chances
     _saveToPrefs();
     notifyListeners();
     AppAnalytics.presetLoaded(participants: preset.players.length);
@@ -491,6 +534,8 @@ class _HomeScreenState extends State<HomeScreen>
   bool _isSpinning = false;
   int spinCount = 1;
   List<Player> players = [];
+  // Win chance of each participant (percent), fixed when a spin starts.
+  List<double> _spinChances = [];
 
   final AudioPlayer _spinPlayer = AudioPlayer();
   final AudioPlayer _winPlayer = AudioPlayer();
@@ -563,14 +608,18 @@ class _HomeScreenState extends State<HomeScreen>
   // ── Roulette logic ──────────────────────────────────────────────────────────
   void _startSpinning(List<Player> p, {bool again = false}) {
     if (_isSpinning || p.length < 2) return;
+    final chances = context.read<PlayerProvider>().winChances;
+    if (chances.problem != null) return;
     AppAnalytics.spinStart(
       participants: p.length,
       winners: spinCount,
       again: again,
+      weighted: chances.hasCustom,
     );
     setState(() {
       _isSpinning = true;
-      players = p;
+      players = List.of(p);
+      _spinChances = chances.percents;
       selectedIndexes.clear();
       confirmedIndexes.clear();
     });
@@ -580,14 +629,7 @@ class _HomeScreenState extends State<HomeScreen>
     FocusScope.of(context).unfocus();
     _scrollToBottom();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (spinCount == 1) {
-        resultIndex = 0;
-        _selected.add(resultIndex!);
-        Future.delayed(const Duration(milliseconds: 300), _spinNext);
-      } else {
-        _spinNext();
-      }
+      if (mounted) _spinNext();
     });
   }
 
@@ -605,7 +647,9 @@ class _HomeScreenState extends State<HomeScreen>
       }
       return;
     }
-    resultIndex = available[_random.nextInt(available.length)];
+    // Winners leave the draw; the rest keep their chances relative to each
+    // other.
+    resultIndex = pickWeighted(_spinChances, available, _random);
     _selected.add(resultIndex!);
   }
 
@@ -651,48 +695,97 @@ class _HomeScreenState extends State<HomeScreen>
     });
   }
 
-  // ── Edit a participant's name ───────────────────────────────────────────────
+  // ── Edit a participant (name + roulette win chance) ─────────────────────────
   Future<void> _editPlayer(
     PlayerProvider provider,
     int index,
     AppLocalizations l10n,
   ) async {
-    final controller = TextEditingController(
-      text: provider.players[index].name,
+    final name0 = provider.players[index].name;
+    final chance0 = provider.chances[name0];
+    final autoPercent = provider.winChances.percents[index];
+    final nameController = TextEditingController(text: name0);
+    final chanceController = TextEditingController(
+      text: chance0?.toString() ?? '',
     );
-    String? error;
+    String? nameError;
+    String? chanceError;
     await showDialog<void>(
       context: context,
       builder:
           (ctx) => StatefulBuilder(
             builder: (ctx, setLocal) {
               void submit() {
-                final name = controller.text.trim();
+                final name = nameController.text.trim();
+                final chanceText = chanceController.text.trim();
+                final chance =
+                    chanceText.isEmpty ? null : int.tryParse(chanceText);
                 if (name.isEmpty) {
-                  setLocal(() => error = l10n.presetNameEmpty);
+                  setLocal(() => nameError = l10n.presetNameEmpty);
+                  return;
+                }
+                if (chanceText.isNotEmpty &&
+                    (chance == null ||
+                        chance < kMinWinChance ||
+                        chance > kMaxWinChance)) {
+                  setLocal(() => chanceError = l10n.chanceRange);
                   return;
                 }
                 if (!provider.renamePlayer(index, name)) {
-                  setLocal(() => error = l10n.nameTaken);
+                  setLocal(() => nameError = l10n.nameTaken);
                   return;
                 }
+                if (chance != chance0) provider.setChance(name, chance);
                 Navigator.pop(ctx);
               }
 
               return AlertDialog(
-                title: Text(l10n.editName),
-                content: TextField(
-                  controller: controller,
-                  autofocus: true,
-                  maxLength: 30,
-                  decoration: InputDecoration(
-                    counterText: '',
-                    errorText: error,
-                  ),
-                  onChanged: (_) {
-                    if (error != null) setLocal(() => error = null);
-                  },
-                  onSubmitted: (_) => submit(),
+                title: Text(l10n.editParticipant),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: nameController,
+                      autofocus: true,
+                      maxLength: 30,
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(
+                        labelText: l10n.participantName,
+                        counterText: '',
+                        errorText: nameError,
+                      ),
+                      onChanged: (_) {
+                        if (nameError != null) setLocal(() => nameError = null);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: chanceController,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(2),
+                      ],
+                      decoration: InputDecoration(
+                        labelText: l10n.winChance,
+                        // Empty = auto; show what auto gives right now.
+                        hintText: l10n.chanceAutoHint(
+                          formatPercent(autoPercent),
+                        ),
+                        helperText: l10n.chanceHelper,
+                        helperMaxLines: 2,
+                        suffixText: '%',
+                        errorText: chanceError,
+                      ),
+                      onChanged: (_) {
+                        if (chanceError != null) {
+                          setLocal(() => chanceError = null);
+                        }
+                      },
+                      onSubmitted: (_) => submit(),
+                    ),
+                  ],
                 ),
                 actions: [
                   TextButton(
@@ -705,7 +798,8 @@ class _HomeScreenState extends State<HomeScreen>
             },
           ),
     );
-    controller.dispose();
+    nameController.dispose();
+    chanceController.dispose();
     if (mounted) FocusScope.of(context).unfocus();
   }
 
@@ -775,10 +869,15 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// The one primary button for the current tab, pinned above the banner so
   /// it is on screen without scrolling.
-  Widget _buildPrimaryAction(List<Player> p, AppLocalizations l10n) {
+  Widget _buildPrimaryAction(
+    List<Player> p,
+    WinChances chances,
+    AppLocalizations l10n,
+  ) {
     final enough = p.length >= 2;
     switch (_tabController.index) {
       case 0:
+        final problem = enough ? chances.problem : null;
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -786,7 +885,7 @@ class _HomeScreenState extends State<HomeScreen>
             ElevatedButton(
               focusNode: _spinButtonFocusNode,
               onPressed:
-                  _isSpinning || !enough
+                  _isSpinning || !enough || problem != null
                       ? null
                       : () {
                         _resetGame();
@@ -803,11 +902,20 @@ class _HomeScreenState extends State<HomeScreen>
                     min(confirmedIndexes.length + 1, spinCount),
                     spinCount,
                   )
+                  : problem != null
+                  ? _chanceProblemText(problem, chances, l10n)
                   : enough
                   ? l10n.selectingWinners(spinCount)
                   : l10n.noParticipants,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _kTextSub, fontSize: 12),
+              style: TextStyle(
+                color: problem != null && !_isSpinning ? _kText : _kTextSub,
+                fontSize: 12,
+                fontWeight:
+                    problem != null && !_isSpinning
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+              ),
             ),
           ],
         );
@@ -827,12 +935,23 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  String _chanceProblemText(
+    WeightProblem problem,
+    WinChances chances,
+    AppLocalizations l10n,
+  ) => switch (problem) {
+    WeightProblem.overTotal => l10n.chanceOverTotal(chances.customTotal),
+    WeightProblem.notTotal => l10n.chanceNotTotal(chances.customTotal),
+    WeightProblem.noneLeft => l10n.chanceNoneLeft,
+  };
+
   // ── Build ───────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     return Consumer<PlayerProvider>(
       builder: (context, provider, _) {
         final p = provider.players;
+        final chances = provider.winChances;
         if (p.length > 1 && spinCount >= p.length) spinCount = p.length - 1;
         final l10n = AppLocalizations.of(context)!;
         final reduceMotion = MediaQuery.of(context).disableAnimations;
@@ -1138,8 +1257,45 @@ class _HomeScreenState extends State<HomeScreen>
                                                   ),
                                                 ),
                                               ),
+                                              // Roulette win chance; set by
+                                              // hand = dark and bold, auto =
+                                              // muted.
+                                              Semantics(
+                                                excludeSemantics: true,
+                                                label: l10n.chanceSemantics(
+                                                  formatPercent(
+                                                    chances.percents[index],
+                                                  ),
+                                                  chances.custom[index]
+                                                      ? 'custom'
+                                                      : 'auto',
+                                                ),
+                                                child: Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                        left: 8,
+                                                      ),
+                                                  child: Text(
+                                                    '${formatPercent(chances.percents[index])}%',
+                                                    style: TextStyle(
+                                                      color:
+                                                          chances.custom[index]
+                                                              ? _kText
+                                                              : _kTextSub,
+                                                      fontWeight:
+                                                          chances.custom[index]
+                                                              ? FontWeight.w700
+                                                              : FontWeight.w400,
+                                                      fontSize: 13,
+                                                      fontFeatures: const [
+                                                        FontFeature.tabularFigures(),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
                                               IconButton(
-                                                tooltip: l10n.editName,
+                                                tooltip: l10n.editParticipant,
                                                 onPressed:
                                                     () => _editPlayer(
                                                       provider,
@@ -1375,10 +1531,9 @@ class _HomeScreenState extends State<HomeScreen>
                                                               ),
                                                         ),
                                                       )
-                                                      : FortuneWheel(
+                                                      : WeightedWheel(
                                                         selected:
                                                             _selected.stream,
-                                                        animateFirst: false,
                                                         // DESIGN.md §15: under
                                                         // reduced motion the
                                                         // result is instant.
@@ -1386,115 +1541,47 @@ class _HomeScreenState extends State<HomeScreen>
                                                             reduceMotion
                                                                 ? Duration.zero
                                                                 : _kSpinDuration,
-                                                        indicators: const [
-                                                          FortuneIndicator(
-                                                            alignment:
-                                                                Alignment
-                                                                    .topCenter,
-                                                            child:
-                                                                TriangleIndicator(
-                                                                  color:
-                                                                      Colors
-                                                                          .white,
-                                                                  width: 28,
-                                                                  height: 28,
-                                                                ),
-                                                          ),
-                                                        ],
-                                                        physics: CircularPanPhysics(
-                                                          duration:
-                                                              const Duration(
-                                                                seconds: 2,
-                                                              ),
-                                                          curve:
-                                                              Curves
-                                                                  .easeOutCubic,
-                                                        ),
-                                                        items:
-                                                            p.asMap().entries.map((
-                                                              e,
-                                                            ) {
-                                                              final color =
-                                                                  _kWheelColors[e
-                                                                          .key %
+                                                        // Fewer participants,
+                                                        // bigger labels; each
+                                                        // label still shrinks
+                                                        // to fit its slice.
+                                                        fontSize:
+                                                            p.length <= 3
+                                                                ? 26
+                                                                : p.length <= 5
+                                                                ? 22
+                                                                : p.length <= 8
+                                                                ? 18
+                                                                : 14,
+                                                        // Slice size = win
+                                                        // chance. While the
+                                                        // chances don't add up
+                                                        // (spin blocked) the
+                                                        // slices stay equal.
+                                                        slices: [
+                                                          for (
+                                                            var i = 0;
+                                                            i < p.length;
+                                                            i++
+                                                          )
+                                                            WheelSlice(
+                                                              label: p[i].name,
+                                                              weight:
+                                                                  chances.problem ==
+                                                                          null
+                                                                      ? chances
+                                                                          .percents[i]
+                                                                      : 1,
+                                                              color:
+                                                                  _kWheelColors[i %
                                                                       _kWheelColors
-                                                                          .length];
-                                                              final textColor =
-                                                                  _kWheelTextColors[e
-                                                                          .key %
+                                                                          .length],
+                                                              textColor:
+                                                                  _kWheelTextColors[i %
                                                                       _kWheelTextColors
-                                                                          .length];
-                                                              final onLightColor =
-                                                                  textColor ==
-                                                                  _kText;
-                                                              // 참가자가 많을수록 조각이 좁아지므로
-                                                              // 기본 글자 크기를 줄이고, 이름이 길면 추가로 축소
-                                                              final baseFontSize =
-                                                                  p.length <= 3
-                                                                      ? 26.0
-                                                                      : p.length <=
-                                                                          5
-                                                                      ? 22.0
-                                                                      : p.length <=
-                                                                          8
-                                                                      ? 18.0
-                                                                      : 14.0;
-                                                              return FortuneItem(
-                                                                child: FittedBox(
-                                                                  fit:
-                                                                      BoxFit
-                                                                          .scaleDown,
-                                                                  child: Text(
-                                                                    e
-                                                                        .value
-                                                                        .name,
-                                                                    style: TextStyle(
-                                                                      fontSize:
-                                                                          baseFontSize,
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .w900,
-                                                                      color:
-                                                                          textColor,
-                                                                      shadows:
-                                                                          onLightColor
-                                                                              ? const []
-                                                                              : const [
-                                                                                Shadow(
-                                                                                  color:
-                                                                                      Colors.black87,
-                                                                                  blurRadius:
-                                                                                      6,
-                                                                                  offset: Offset(
-                                                                                    0,
-                                                                                    2,
-                                                                                  ),
-                                                                                ),
-                                                                                Shadow(
-                                                                                  color:
-                                                                                      Colors.black54,
-                                                                                  blurRadius:
-                                                                                      14,
-                                                                                ),
-                                                                              ],
-                                                                    ),
-                                                                    textAlign:
-                                                                        TextAlign
-                                                                            .center,
-                                                                  ),
-                                                                ),
-                                                                style: FortuneItemStyle(
-                                                                  color: color,
-                                                                  borderColor: Colors
-                                                                      .white
-                                                                      .withOpacity(
-                                                                        0.65,
-                                                                      ),
-                                                                  borderWidth:
-                                                                      3,
-                                                                ),
-                                                              );
-                                                            }).toList(),
+                                                                          .length],
+                                                            ),
+                                                        ],
                                                         onAnimationEnd: () {
                                                           _spinPlayer.stop();
                                                           if (resultIndex ==
@@ -1602,7 +1689,7 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
               ), // Expanded
 
-              _ActionBar(child: _buildPrimaryAction(p, l10n)),
+              _ActionBar(child: _buildPrimaryAction(p, chances, l10n)),
               SafeArea(top: false, child: const MyBannerAd()),
             ],
           ),
@@ -2418,7 +2505,7 @@ class _WinnerDialogState extends State<_WinnerDialog> {
 /// Largest wheel and action-bar width; keeps tablets and landscape usable.
 const double _kWheelMaxSize = 440;
 
-/// Wheel spin length (the flutter_fortune_wheel default).
+/// Wheel spin length (kept from the flutter_fortune_wheel default).
 const Duration _kSpinDuration = Duration(seconds: 5);
 
 class _ActionBar extends StatelessWidget {

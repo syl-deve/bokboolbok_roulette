@@ -533,6 +533,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove all {count} participants?'**
   String confirmClearAll(int count);
+
+  /// No description provided for @editParticipant.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit participant'**
+  String get editParticipant;
+
+  /// No description provided for @participantName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get participantName;
+
+  /// No description provided for @winChance.
+  ///
+  /// In en, this message translates to:
+  /// **'Win chance (roulette)'**
+  String get winChance;
+
+  /// No description provided for @chanceAutoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto ({percent}%)'**
+  String chanceAutoHint(String percent);
+
+  /// No description provided for @chanceHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'1–99%. Leave empty to share what\'s left equally.'**
+  String get chanceHelper;
+
+  /// No description provided for @chanceRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number from 1 to 99.'**
+  String get chanceRange;
+
+  /// No description provided for @chanceOverTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'The chances you set add up to {total}%. Bring them down to 100% or less.'**
+  String chanceOverTotal(int total);
+
+  /// No description provided for @chanceNotTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone has a chance set, so they must add up to 100%. Now {total}%.'**
+  String chanceNotTotal(int total);
+
+  /// No description provided for @chanceNoneLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is left for participants on auto. Lower the chances you set.'**
+  String get chanceNoneLeft;
+
+  /// No description provided for @chanceSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Win chance {percent}%, {kind, select, custom{set by hand} other{auto}}'**
+  String chanceSemantics(String percent, String kind);
 }
 
 class _AppLocalizationsDelegate
