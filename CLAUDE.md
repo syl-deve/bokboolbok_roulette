@@ -117,7 +117,7 @@ ARB files in `lib/l10n/` (`ko`, `en`, `ja`, `zh`); `app_en.arb` is the template,
 - Gradle Kotlin DSL; Kotlin Gradle plugin 2.3.21 with `kotlin { compilerOptions { jvmTarget = JVM_11 } }` (needed by the Firebase Android libraries).
 - `com.google.gms.google-services` plugin; `android/app/google-services.json` is committed.
 - Min SDK from Flutter (24), target SDK 36, NDK 27.0.12077973, R8 on for release.
-- `android/gradle.properties` keeps the Gradle daemon on with a 10-minute idle timeout, 6 GB heap, parallel builds and the build cache.
+- `android/gradle.properties` keeps the Gradle daemon on with a 10-minute idle timeout, 4 GB heap (6 GB ran out of memory on a 16 GB PC with other apps open), parallel builds and the build cache.
 - Release signing reads `android/key.properties` + `my-release-key.jks` (both git-ignored; never commit them).
 
 ## Firebase and keys
